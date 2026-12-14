@@ -4,111 +4,192 @@ Tài liệu này dịch toàn bộ các ký hiệu viết tắt, cờ lệnh (fl
 
 ---
 
-## Phần 1: Đọc file, Tìm kiếm & Đường ống (Pipe)
-
-Đây là phần quan trọng nhất để xử lý dữ liệu văn bản, lọc log và thống kê.
-
-### 1. Các ký hiệu điều hướng luồng dữ liệu (`>`, `>>`, `|`, `2>&1`)
-Hãy tưởng tượng mỗi lệnh Linux có 2 vòi nước chảy ra: **Vòi kết quả đúng (`1` - stdout)** và **Vòi báo lỗi (`2` - stderr)**.
-
-* `lệnh > file.txt`: Hứng vòi kết quả đổ vào file. **Xóa sạch nội dung cũ** của file rồi mới ghi. (Nếu đứng một mình `> file.txt` thì file bị làm rỗng).
-* `lệnh >> file.txt`: Hứng vòi kết quả **nối thêm vào cuối** file (giữ nguyên nội dung cũ).
-* `lệnh 2> file_loi.txt`: Chỉ hứng vòi báo lỗi đưa vào file.
-* `lệnh 2>&1`: Gộp vòi báo lỗi (`2`) chảy chung vào vòi kết quả (`1`). Thường dùng chung với chuyển hướng: `lệnh > tat_ca.log 2>&1` (ghi cả kết quả lẫn lỗi vào cùng 1 file).
-* `lệnh > /dev/null`: `/dev/null` là "hố đen" của Linux. Đổ vào đây nghĩa là vứt bỏ kết quả, không cho hiện lên màn hình.
-* `lệnh_1 | lệnh_2` (Dấu Pipe): Lấy đầu ra của `lệnh_1` làm đầu vào cho `lệnh_2`.
-
-### 2. Giải mã các lệnh xử lý chữ hay đi kèm nhau
-* `wc -l < file.txt`: Đếm số dòng của file. 
-  * *Mẹo:* Nếu viết `wc -l file.txt` (không có dấu `<`), nó sẽ in ra `15 file.txt` (kèm tên file). Dùng dấu `<` giúp chỉ lấy mỗi con số `15` để dễ ghép vào câu `echo`.
-* `grep -v "từ_khóa"`: Cờ `-v` là **đảo ngược** (lấy những dòng KHÔNG chứa từ khóa). `-i` là không phân biệt hoa thường. `-c` là đếm số dòng khớp.
-* `cut -d',' -f2 data.csv`: Cắt cột dữ liệu.
-  * `-d','` (delimiter): Quy định dấu ngăn cách giữa các cột là dấu phẩy.
-  * `-f2` (field): Lấy cột thứ 2 (đếm từ 1).
-* `sort` và `uniq -c`: 
-  * `sort -n`: Sắp xếp theo giá trị số học (nếu không có `-n`, số `10` sẽ đứng trước số `2` vì xếp theo bảng chữ cái).
-  * `sort -r`: Sắp xếp giảm dần (từ lớn về bé).
-  * `uniq -c`: Gộp các dòng giống nhau nằm cạnh nhau và đếm số lần xuất hiện. **Lưu ý:** `uniq` chỉ gộp được khi các dòng giống nhau đứng liền kề, nên bắt buộc phải chạy `sort` trước rồi mới `| uniq -c`.
-
-**Ví dụ giải mã dòng cuối mục 2 trên Cheatsheet:**
-```bash
-cut -d',' -f3 diem.csv | sort | uniq -c | sort -rn
-```
-*Ý nghĩa từng khúc:* Lấy cột 3 file `diem.csv` $\rightarrow$ sắp xếp cho các điểm giống nhau đứng cạnh nhau $\rightarrow$ đếm xem mỗi mức điểm xuất hiện bao nhiêu lần $\rightarrow$ sắp xếp kết quả đếm theo số học giảm dần (điểm phổ biến nhất lên đầu).
+## Quy ước đọc cú pháp trên Cheatsheet
+* `< >` (ngoặc nhọn): Chỗ bạn phải tự thay bằng giá trị thật của bài (ví dụ `<file>` $\rightarrow$ `app.log`). **Tuyệt đối không gõ dấu `<` và `>` vào lệnh**, nếu gõ Bash sẽ hiểu nhầm thành lệnh ghi/đọc file.
+* `[ ]` (ngoặc vuông): Tham số tùy chọn, có thể bỏ qua mà lệnh vẫn chạy bình thường.
 
 ---
 
-## Phần 2: Giải mã mục Shell Script (Phần dễ rối nhất)
+## Phần 1: File và thư mục
 
-### 1. Bảng dịch các ký hiệu đặc biệt trong Bash
+### 1. Di chuyển & Kiểm tra vị trí
+* `pwd`: In ra đường dẫn tuyệt đối của thư mục bạn đang đứng hiện tại.
+* `ls -la`: Liệt kê chi tiết (`-l`: xem quyền, kích thước, ngày sửa) tất cả file, bao gồm cả file ẩn bắt đầu bằng dấu `.` (`-a`, ví dụ `.env`, `.gitignore`).
+* `cd <thư-mục>`: Chuyển sang thư mục khác.
+  * `cd ~`: Nhảy nhanh về thư mục nhà (`$HOME`).
+  * `cd ..`: Lùi ra thư mục cha bên ngoài 1 cấp.
+  * `cd -`: Nhảy ngược lại thư mục bạn vừa đứng ngay trước đó.
 
-| Ký hiệu trên Cheatsheet | Tên gọi & Bản chất | Ví dụ minh họa |
-| :--- | :--- | :--- |
-| `set -euo pipefail` | "Áo giáp" bảo vệ script | `-e`: Lệnh nào lỗi là dừng script ngay.<br>`-u`: Gọi biến chưa khai báo là báo lỗi ngay.<br>`-o pipefail`: Lệnh ở giữa đường ống `|` lỗi cũng tính là lỗi. |
-| `"$1"`, `"$2"` | Đối số dòng lệnh | Khi chạy `bash app.sh /tmp 50`, trong script `"$1"` là `/tmp`, `"$2"` là `50`. |
-| `"${BIEN:-mac_dinh}"` | Giá trị dự phòng | `DIR="${1:-.}"` $\rightarrow$ Nếu người dùng có truyền `$1` thì lấy `$1`, nếu bỏ trống thì tự lấy dấu `.` (thư mục hiện tại). |
-| `$(lệnh)` | Command Substitution | Chạy lệnh bên trong ngoặc rồi lấy kết quả văn bản thay thế vào vị trí đó. VD: `echo "Hôm nay: $(date)"`. |
-| `"$BIEN"` vs `'$BIEN'` | Nháy kép vs Nháy đơn | Nháy kép `"..."` cho phép Bash dịch giá trị biến bên trong. Nháy đơn `'...'` giữ nguyên văn bản thô (in ra đúng chữ `$BIEN`). |
-| `>&2` | Đẩy thông báo sang luồng lỗi | `echo "Sai tham số" >&2` $\rightarrow$ In câu báo lỗi vào đúng kênh `stderr` theo chuẩn Linux. |
+### 2. Tạo, Sao chép, Di chuyển & Xóa
+* `mkdir -p <a>/<b>/<c>`: Tạo cùng lúc nhiều tầng thư mục lồng nhau (`a` chứa `b`, `b` chứa `c`). Cờ `-p` (parents) giúp **tự tạo các thư mục cha nếu chưa có** và **không báo lỗi nếu thư mục đã tồn tại sẵn** (rất hay dùng trong script để chạy lại nhiều lần không bị chết).
+* `cp <nguồn> <đích>`: Sao chép file. Muốn sao chép **cả thư mục** bắt buộc phải thêm cờ `-r` (đệ quy): `cp -r <thư-mục> <đích>`.
+* `mv <cũ> <mới>`: Di chuyển file/thư mục sang chỗ khác hoặc đổi tên (nếu cùng nằm một thư mục). Khác với `cp`, `mv` di chuyển được cả thư mục mà **không cần `-r`**.
+  * *Lưu ý chung cho `cp` và `mv`:* Nếu `<đích>` là một thư mục đã có sẵn, nguồn sẽ được đưa **vào bên trong** `<đích>`. Nếu `<đích>` chưa có, nó sẽ tạo bản sao hoặc đổi tên thành đúng `<đích>`.
+* `rm <file>`: Xóa vĩnh viễn file (không có thùng rác).
+  * `rm -r <thư-mục>`: Xóa cả thư mục và toàn bộ file bên trong.
+  * `rm -rf <đích>`: Thêm cờ `-f` (force) để ép xóa mà **không hỏi xác nhận** và **không báo lỗi nếu file/thư mục đó không tồn tại**.
+* `touch <file>`: Tạo một file rỗng mới (hoặc cập nhật thời gian sửa đổi nếu file đã tồn tại).
 
-### 2. Giải mã câu lệnh điều kiện `if [ ... ]`
-Trên Cheatsheet có dòng:
+### 3. Tìm kiếm & Kiểm tra dung lượng
+* `find <nơi-tìm> [điều-kiện]`: Quét đệ quy mọi thư mục con bên trong `<nơi-tìm>` (dùng `.` nếu tìm từ thư mục hiện tại, hoặc `"$1"` nếu tìm theo tham số truyền vào). Có thể ghép nhiều điều kiện trên cùng một dòng:
+  * `-type f`: Chỉ lấy file thường (`-type d` là chỉ lấy thư mục).
+  * `-name "*.py"`: Lọc theo tên. **Luôn bọc mẫu trong ngoặc kép** để tránh shell tự bung dấu `*` ở thư mục hiện tại.
+  * `-size +10M`: Lọc file lớn hơn 10 MB (`+` là lớn hơn, `-` là nhỏ hơn; đơn vị `M` và `G` phải viết **HOA**, `k` và `c` viết thường).
+* `du -sh <thư-mục>`: Tính tổng dung lượng (`-s`: summary) của **một thư mục cụ thể** theo đơn vị dễ đọc MB/GB (`-h`: human-readable).
+* `df -h`: Kiểm tra dung lượng trống còn lại của **toàn bộ các ổ đĩa/phân vùng** trên máy.
+
+### 4. Đường dẫn tuyệt đối và tương đối
+* **Đường dẫn tuyệt đối:** Bắt đầu bằng dấu `/` (ví dụ `/home/sv/ai-api/app.log` hoặc dùng biến `"$HOME/ai-api"`). Đứng ở bất kỳ đâu trên máy gọi cũng trỏ đúng tới một chỗ duy nhất.
+* **Đường dẫn tương đối:** Không bắt đầu bằng `/` (ví dụ `logs/app.log`, `./script.sh`). Luôn tính từ thư mục hiện tại (`pwd`), nên dễ lỗi nếu chạy script từ chỗ khác (như `cron`).
+
+---
+
+## Phần 2: Đọc file, Tìm kiếm & Đường ống (Pipe)
+
+### 1. Xem nội dung file
+* `cat <file>`: In toàn bộ nội dung file ra màn hình (cũng dùng để nối nhiều file: `cat f1 f2 > gop.txt`).
+* `head -n 5 <file>`: Xem **5 dòng đầu tiên** của file.
+* `tail -n 5 <file>`: Xem **5 dòng cuối cùng** của file.
+  * `tail -n +2 <file>`: Có dấu `+` nghĩa là in **từ dòng số 2 trở đi tới hết file** (mẹo kinh điển để bỏ dòng tiêu đề đầu tiên của file CSV).
+  * `tail -f <file>`: Theo dõi file log theo thời gian thực (có dòng mới ghi vào là hiện lên ngay).
+
+### 2. Các ký hiệu điều hướng luồng dữ liệu (`>`, `>>`, `|`, `2>&1`)
+Mỗi lệnh Linux có 2 luồng xuất dữ liệu: **Luồng kết quả đúng (`1` - stdout)** và **Luồng báo lỗi (`2` - stderr)**.
+* `lệnh > file.txt`: Ghi kết quả vào file. **Xóa sạch nội dung cũ** của file rồi mới ghi. (Nếu đứng một mình `> file.txt` thì file bị làm rỗng nhưng vẫn giữ nguyên file).
+* `lệnh >> file.txt`: **Ghi nối thêm** kết quả vào cuối file (giữ nguyên nội dung cũ).
+* `lệnh 2> loi.txt`: Chỉ ghi thông báo lỗi vào file `loi.txt`.
+* `lệnh > out.txt 2>&1`: Gộp luồng lỗi (`2`) chảy chung vào luồng kết quả (`1`) để lưu tất cả vào cùng một file.
+* `lệnh > /dev/null` (hoặc `2>/dev/null`): Đổ kết quả (hoặc lỗi) vào "hố đen" để vứt bỏ, không hiện ra màn hình.
+* `lệnh_1 | lệnh_2` (Pipe): Lấy đầu ra của `lệnh_1` làm đầu vào cho `lệnh_2`.
+
+### 3. Lọc, Cắt cột, Sắp xếp & Thống kê
+* `wc -l < file.txt`: Đếm số dòng của file. Dùng dấu `<` giúp chỉ in ra **mỗi con số** (ví dụ `15`) thay vì `15 file.txt`, rất tiện để ghép vào chuỗi `echo`.
+* `grep "mẫu" <file>`: Lọc ra các dòng chứa `"mẫu"`.
+  * `-i`: Không phân biệt chữ hoa/thường.
+  * `-v`: Đảo ngược — lấy các dòng **KHÔNG** chứa mẫu.
+  * `-c`: Chỉ đếm xem có bao nhiêu dòng khớp.
+  * `-E`: Dùng biểu thức chính quy mở rộng (ví dụ `grep -E "ERROR|WARN" app.log`).
+* `cut -d',' -f2 data.csv`: Cắt lấy cột dữ liệu.
+  * `-d','` (delimiter): Quy định dấu ngăn cách cột là dấu phẩy.
+  * `-f2` (field): Lấy cột thứ 2 (`-f2-` có dấu gạch ngang phía sau nghĩa là lấy từ cột 2 tới hết dòng).
+* `sort`: Sắp xếp các dòng theo thứ tự tăng dần.
+  * `-n`: Sắp xếp theo giá trị số học (để số `2` đứng trước số `10`).
+  * `-r`: Sắp xếp giảm dần (từ lớn về bé).
+  * `-u`: Xóa các dòng trùng lặp sau khi sắp xếp.
+  * `-t',' -k2`: Chia cột theo dấu `,` (`-t`) và sắp xếp dựa trên cột thứ 2 (`-k2`).
+* `uniq -c`: Gộp các dòng giống nhau nằm cạnh nhau và đếm số lần lặp. **Bắt buộc phải chạy `sort` trước rồi mới `| uniq -c`** vì `uniq` chỉ gộp được các dòng đứng liền kề.
+
+**Giải mã chuỗi ví dụ trên Cheatsheet:**
 ```bash
-if [ -f "$F" ]; then echo "có file"; else echo "không có" >&2; exit 1; fi
+cut -d',' -f3 diem.csv | sort | uniq -c | sort -rn
 ```
-* **Quy tắc dấu cách bắt buộc:** Bên trong cặp ngoặc vuông `[` và `]` **phải có dấu cách** ở hai đầu (`[ -f "$F" ]`). Viết dính `[-f "$F"]` sẽ báo lỗi ngay lập tức.
-* **Các phép thử thường gặp:**
-  * `[ -f "$F" ]`: Kiểm tra `$F` có tồn tại và là **file thường** không.
-  * `[ -d "$D" ]`: Kiểm tra `$D` có tồn tại và là **thư mục** không.
-  * `[ -e "$X" ]`: Kiểm tra `$X` có tồn tại không (bất kể file hay thư mục).
-  * `[ -z "$X" ]`: Kiểm tra chuỗi `$X` có bị **rỗng** không.
-  * `[ ! -d "$D" ]`: Dấu `!` là **phủ định** (nếu `$D` KHÔNG phải là thư mục).
-  * So sánh số dùng chữ: `-eq` (bằng), `-lt` (nhỏ hơn), `-gt` (lớn hơn). VD: `[ "$SO" -gt 10 ]`.
-
-### 3. Biến `PATH` và Nén file `tar`
-* `export PATH="<thư-mục>:$PATH"`: Khi bạn gõ một lệnh, Linux sẽ tìm file chạy của lệnh đó trong các thư mục liệt kê ở biến `PATH`. Câu lệnh này giúp nhét thêm `<thư-mục>` của bạn lên đầu danh sách ưu tiên tìm kiếm.
-* `tar czf backup.tar.gz -C /duong/dan thu_muc_con`:
-  * `c`: Create (tạo file nén).
-  * `z`: Nén theo chuẩn gzip (`.gz`).
-  * `f`: File (chỉ định tên file nén đầu ra ngay phía sau).
-  * `-C /duong/dan`: Nhảy vào `/duong/dan` trước rồi mới nén `thu_muc_con` (giúp bên trong file nén không bị chứa cả cây thư mục dài ngoằng từ gốc).
-  * Để xem danh sách file bên trong mà không giải nén: đổi `c` thành `t` (`tar tzf backup.tar.gz`).
+1. `cut -d',' -f3 diem.csv`: Lấy toàn bộ giá trị ở cột thứ 3 của file `diem.csv`.
+2. `| sort`: Gom các điểm giống nhau về đứng cạnh nhau.
+3. `| uniq -c`: Đếm xem mỗi mức điểm xuất hiện bao nhiêu lần.
+4. `| sort -rn`: Sắp xếp số lần đếm giảm dần (`-r`) theo giá trị số (`-n`) để đưa mức điểm phổ biến nhất lên đầu.
 
 ---
 
 ## Phần 3: Quyền file (`chmod`)
 
-Mỗi file có 3 nhóm quyền theo thứ tự: **Chủ sở hữu (u)** — **Nhóm (g)** — **Người khác (o)**.
-Mỗi nhóm là tổng của 3 con số: **Đọc (`r` = 4)** + **Ghi (`w` = 2)** + **Chạy (`x` = 1)**.
+Một bộ quyền gồm 3 nhóm đối tượng theo thứ tự: **Chủ sở hữu (u)** $\rightarrow$ **Nhóm (g)** $\rightarrow$ **Người khác (o)**.
+Mỗi nhóm cộng dồn giá trị từ 3 quyền cơ bản: **Đọc `r` = 4**, **Ghi `w` = 2**, **Thực thi `x` = 1**.
 
-* `755` (`rwxr-xr-x`): Chủ sở hữu toàn quyền (`4+2+1=7`), người khác chỉ được đọc và chạy (`4+1=5`). Dùng cho **file script (`.sh`) và thư mục**.
-* `644` (`rw-r--r--`): Chủ sở hữu đọc/ghi (`4+2=6`), người khác chỉ đọc (`4`). Dùng cho **file văn bản, cấu hình, code**.
-* `600` (`rw-------`): Chỉ chủ sở hữu được đọc/ghi, người khác cấm tuyệt đối (`0`). Bắt buộc dùng cho **khóa bí mật SSH (`id_ed25519`)**.
+* `chmod 755 <file>`: `7` (`4+2+1` = `rwx`) cho chủ sở hữu; `5` (`4+0+1` = `r-x`) cho nhóm và người khác. Dùng cho file script `.sh` hoặc thư mục.
+* `chmod 644 <file>`: `6` (`4+2` = `rw-`) cho chủ sở hữu; `4` (`r--`) cho nhóm và người khác. Dùng cho file cấu hình, văn bản thông thường.
+* `chmod 600 <file>`: Chỉ chủ sở hữu được đọc/ghi (`rw-`), tất cả người khác bị chặn hoàn toàn (`---`). Bắt buộc dùng cho khóa bí mật SSH (`id_ed25519`) hoặc file chứa mật khẩu `.env`.
+* `chmod +x <file>`: Cấp thêm quyền chạy cho tất cả mọi người mà không làm thay đổi các quyền đọc/ghi hiện có.
+* `chmod -R 755 <thư-mục>`: Cấp quyền đệ quy (`-R`) cho thư mục và toàn bộ file con bên trong.
+* `stat -c "%a %n" <file>`: In quyền hiện tại của file dưới dạng 3 chữ số (ví dụ `755 run.sh`) để kiểm tra nhanh trong script.
 
 ---
 
-## Phần 4: Tiến trình, Cron & SSH
+## Phần 4: Shell Script (`.sh`)
 
-### 1. Quản lý tiến trình chạy ngầm
-* `nohup python app.py > app.log 2>&1 &`:
-  * `nohup`: Giúp chương trình không bị tắt khi bạn đóng cửa sổ terminal / ngắt kết nối SSH.
-  * `&` ở cuối dòng: Đẩy lệnh xuống chạy ngầm để trả lại màn hình gõ lệnh cho bạn.
-* `kill -15 <PID>` (SIGTERM): Yêu cầu tiến trình dừng lại một cách lịch sự (lưu dữ liệu rồi thoát).
-* `kill -9 <PID>` (SIGKILL): Ép buộc giết chết tiến trình ngay lập tức khi nó bị treo cứng.
-
-### 2. Đọc lịch chạy tự động `crontab`
-Cấu trúc gồm **5 dấu sao** rồi tới lệnh: `[Phút] [Giờ] [Ngày] [Tháng] [Thứ] <lệnh>`
-* Dấu `*` nghĩa là "mọi" (mọi phút, mọi giờ...).
-* `*/10`: Cứ mỗi 10 đơn vị (VD: `*/10` ở cột phút là cứ 10 phút chạy 1 lần).
-* **Ví dụ trên Cheatsheet:** `45 8 * * 1-5 /opt/app/bao-cao.sh`
-  * Dịch từ trái sang phải: Phút `45`, Giờ `8`, mọi ngày, mọi tháng, từ Thứ Hai (`1`) đến Thứ Sáu (`5`) $\rightarrow$ Chạy script lúc **8:45 sáng các ngày từ Thứ 2 đến Thứ 6**.
-
-### 3. File cấu hình tắt `~/.ssh/config`
-Thay vì phải gõ dài dòng `ssh -i ~/.ssh/key_sv -p 2222 ubuntu@192.168.1.10`, bạn tạo cấu hình mẫu trên Cheatsheet thì sau này chỉ cần gõ ngắn gọn `ssh ten-gon`.
-```text
-Host ten-gon
-    HostName 192.168.1.10
-    User ubuntu
-    Port 2222
-    IdentityFile ~/.ssh/key_sv
+### 1. Khung chuẩn đầu mỗi file script
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
 ```
+* `#!/usr/bin/env bash` (Shebang): Báo cho hệ thống dùng trình thông dịch `bash` để chạy file này.
+* `set -euo pipefail`: Bộ 3 chế độ an toàn:
+  * `-e`: Có bất kỳ lệnh nào báo lỗi là dừng script ngay lập tức, không chạy bừa tiếp.
+  * `-u`: Dùng nhầm biến chưa được gán giá trị sẽ báo lỗi ngay thay vì coi như chuỗi rỗng.
+  * `-o pipefail`: Nếu một lệnh nằm giữa đường ống `|` bị lỗi, cả chuỗi ống đó bị tính là lỗi.
+
+### 2. Biến, Ngoặc kép & Tham số dòng lệnh
+* **Gán biến:** `THU_MUC="$HOME/du-an"` — **Tuyệt đối không có dấu cách** quanh dấu `=`.
+* **Gọi biến:** Luôn bọc trong ngoặc kép `"$THU_MUC"` để không bị tách sai nếu đường dẫn chứa khoảng trắng.
+  * Nháy kép `"$BIEN"`: Thay thế `$BIEN` bằng giá trị thật của nó.
+  * Nháy đơn `'$BIEN'`: Giữ nguyên văn bản thô `$BIEN`, không thay giá trị.
+* **Lấy kết quả của lệnh gán vào biến/chuỗi:** Dùng cú pháp `$(...)`, ví dụ:
+  * `NGAY=$(date +%Y%m%d-%H%M)`
+  * `echo "Số dòng: $(wc -l < data.txt)"`
+* **Đối số dòng lệnh:** Khi chạy `bash script.sh tham_so_1 tham_so_2`, bên trong script tự nhận:
+  * `"$1"`: Giá trị `tham_so_1`
+  * `"$2"`: Giá trị `tham_so_2`
+  * `"${1:-mac-dinh}"`: Nếu `$1` không được truyền hoặc rỗng, tự động lấy giá trị `mac-dinh` thay thế.
+
+### 3. Điều kiện kiểm tra (`if`) & Vòng lặp (`for`)
+* Cấu trúc kiểm tra:
+  ```bash
+  if [ -f "$F" ]; then
+      echo "Có file"
+  else
+      echo "Không có" >&2
+      exit 1
+  fi
+  ```
+  *(Lưu ý: Bên trong `[ ... ]` bắt buộc phải có dấu cách sau `[` và trước `]`. `>&2` dùng để đẩy thông báo lỗi sang luồng lỗi chuẩn; `exit 1` thoát script và báo mã lỗi `1` thay vì `0` thành công).*
+* Các phép thử hay dùng trong `[ ]`:
+  * `-f "$F"`: Là file thường và có tồn tại.
+  * `-d "$D"`: Là thư mục và có tồn tại.
+  * `-e "$X"`: Tồn tại (không phân biệt file hay thư mục).
+  * `-z "$X"`: Chuỗi bị rỗng (độ dài bằng 0).
+  * `!`: Phủ định (ví dụ `[ ! -d "$D" ]` nghĩa là "nếu thư mục `$D` **không** tồn tại").
+  * `=`: So sánh bằng giữa 2 chuỗi; `-eq`, `-lt`, `-gt`: So sánh bằng, nhỏ hơn, lớn hơn giữa 2 số nguyên.
+* Vòng lặp duyệt file:
+  ```bash
+  for f in *.log; do
+      echo "$f"
+  done
+  ```
+
+### 4. Biến `PATH`, Chạy script & Nén file
+* `export PATH="<thư-mục>:$PATH"`: Thêm `<thư-mục>` vào đầu danh sách tìm kiếm lệnh của hệ thống. Dùng `which <lệnh>` để kiểm tra xem lệnh đó đang được gọi từ file nào.
+* `bash script.sh` vs `source script.sh`:
+  * `bash script.sh` (hoặc `./script.sh` sau khi `chmod +x`): Mở một tiến trình con chạy script rồi tắt; biến môi trường bên trong script không ảnh hưởng ra ngoài.
+  * `source script.sh`: Chạy trực tiếp trong cửa sổ terminal hiện tại (bắt buộc dùng khi kích hoạt môi trường ảo: `source .venv/bin/activate`).
+* `tar czf <file>.tar.gz -C <thư-mục> .`: Nén thư mục thành file `.tar.gz`. Cờ `-C <thư-mục>` giúp chuyển vào bên trong thư mục đó trước rồi mới nén dấu `.` (toàn bộ ruột bên trong), tránh việc giải nén ra bị lồng thêm các tầng thư mục cha. Xem danh sách file bên trong gói nén mà không giải nén: `tar tzf <file>.tar.gz`.
+
+---
+
+## Phần 5: Tiến trình, Dịch vụ, Cron & SSH
+
+### 1. Quản lý tiến trình & Môi trường
+* `ps aux | grep <tên>`: Xem các tiến trình đang chạy và lọc theo tên.
+* `kill -15 <PID>` (SIGTERM): Yêu cầu tiến trình dừng lại một cách an toàn (dọn dẹp xong mới tắt). `kill -9 <PID>` (SIGKILL): Ép tắt ngay lập tức khi tiến trình bị treo cứng.
+* `nohup <lệnh> > file.log 2>&1 &`: Dấu `&` đẩy lệnh chạy ngầm dưới nền; `nohup` giữ cho lệnh tiếp tục sống ngay cả khi bạn đóng cửa sổ SSH/terminal.
+* `CUDA_VISIBLE_DEVICES=0 python train.py`: Gán biến môi trường tạm thời **chỉ áp dụng cho duy nhất lệnh đứng ngay sau nó** (chỉ định dùng GPU số 0).
+* `systemctl status|start|stop|restart|enable <dịch-vụ>`: Quản lý dịch vụ hệ thống (`enable` là tự khởi động cùng máy). Đọc log dịch vụ bằng `journalctl -u <dịch-vụ> -n 50`.
+
+### 2. Lập lịch tự động (`crontab`)
+Cấu trúc một dòng cron gồm **5 cột thời gian** + **lệnh cần chạy**:
+```text
+*  *  *  *  *  <lệnh>
+│  │  │  │  └── Thứ trong tuần (0-7, Chủ nhật là 0 hoặc 7; 1-5 là Thứ Hai đến Thứ Sáu)
+│  │  │  └───── Tháng (1-12)
+│  │  └──────── Ngày trong tháng (1-31)
+│  └─────────── Giờ (0-23)
+└────────────── Phút (0-59)
+```
+* `*`: Mọi giá trị.
+* `*/10`: Bước nhảy mỗi 10 đơn vị (ví dụ `*/10` ở cột phút là cứ 10 phút chạy 1 lần).
+* *Ví dụ trên Cheatsheet:* `45 6 * * 1 /opt/app/bao-cao.sh` $\rightarrow$ Chạy lúc **6 giờ 45 phút sáng mỗi Thứ Hai**.
+
+### 3. Kết nối & Truyền file từ xa (`SSH`, `SCP`, `RSYNC`)
+* `ssh -i <file-khóa> <user>@<máy>`: Đăng nhập máy chủ từ xa bằng khóa riêng tư.
+* `scp -r <thư-mục> <user>@<máy>:<đích>`: Copy thư mục qua mạng (chú ý `scp` dùng cờ `-P` viết **hoa** nếu cần chỉ định cổng, khác với `ssh` dùng `-p` thường).
+* `rsync -avz nguồn/ đích`: Đồng bộ dữ liệu thông minh (chỉ truyền phần thay đổi).
+  * **Mẹo dấu `/` cực kỳ quan trọng:** `nguồn/` (có dấu `/` ở cuối) nghĩa là chỉ đồng bộ **ruột bên trong** thư mục `nguồn` vào `đích`; còn `nguồn` (không có dấu `/`) nghĩa là copy **cả thư mục `nguồn`** vào nằm bên trong `đích`.
+* `~/.ssh/config`: File cấu hình viết tắt thông tin kết nối SSH để chỉ cần gõ `ssh ten-gon` thay vì gõ lại cả địa chỉ IP, user và đường dẫn file khóa.
